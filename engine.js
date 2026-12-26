@@ -48,14 +48,23 @@ const Kundli = (() => {
     };
 
     const hasGithubDir = names.some(e => e.type === 'dir' && e.name === '.github');
-    if (!root.hasTests && (r.size || 0) < 400000) {
-      const tr = await get(`/repos/${full}/git/trees/${encodeURIComponent(r.default_branch)}?recursive=1`);
-      const paths = tr.status === 200 && tr.data && Array.isArray(tr.data.tree) ? tr.data.tree.map(t => t.path) : [];
-      if (paths.some(p => TEST_PATH.test(p))) root.hasTests = true;
-      if (paths.some(p => /^\.github\/workflows\/[^/]+\.ya?ml$/i.test(p))) root.hasCI = true;
-    } else if (!root.hasCI && hasGithubDir) {
+    const hasWorkflows = async () => {
       const wf = await get(`/repos/${full}/contents/.github/workflows`);
-      if (wf.status === 200 && Array.isArray(wf.data) && wf.data.some(f => /\.ya?ml$/i.test(f.name))) root.hasCI = true;
+      return wf.status === 200 && Array.isArray(wf.data) && wf.data.some(f => /\.ya?ml$/i.test(f.name));
+    };
+    if (!root.hasTests && (r.size || 0) < 2000000) {
+      const tr = await get(`/repos/${full}/git/trees/${encodeURIComponent(r.default_branch)}?recursive=1`);
+      const ok = tr.status === 200 && tr.data && Array.isArray(tr.data.tree);
+      const paths = ok ? tr.data.tree.map(t => t.path) : [];
+      if (paths.some(p => TEST_PATH.test(p))) root.hasTests = true;
+      else if (!ok || tr.data.truncated) root.testsUnknown = true;
+      if (paths.some(p => /^\.github\/workflows\/[^/]+\.ya?ml$/i.test(p))) root.hasCI = true;
+      else if (!root.hasCI && hasGithubDir && !ok) root.hasCI = await hasWorkflows();
+    } else if (!root.hasTests) {
+      root.testsUnknown = true;
+      if (!root.hasCI && hasGithubDir) root.hasCI = await hasWorkflows();
+    } else if (!root.hasCI && hasGithubDir) {
+      root.hasCI = await hasWorkflows();
     }
 
     let contributors = null;
@@ -236,7 +245,7 @@ const Kundli = (() => {
 
     if (c.n >= 10 && c.top_share >= 0.8) add('mangal', 6, { top: c.top_author, pct: pct(c.top_share), n: c.n });
     if (!f.archived && sinceLast >= 365 * DAY) add('shani', 7, { ago: ago(sinceLast, lang) });
-    if (!root.hasTests) add('kaalsarp', 6);
+    if (!root.hasTests && !root.testsUnknown) add('kaalsarp', 6);
     if (!f.license && !root.hasLicenseFile) add('pitra', 4);
     if (!root.hasReadme) add('grahan', 3);
     else if (!f.description) add('grahan', 1, {}, 'grahan_half');
@@ -263,10 +272,10 @@ const Kundli = (() => {
     const values = [
       f.language || '?', num(f.stars), c.n ? `${pct(c.top_share)}%` : '?', yn(root.hasReadme), num(f.forks), num(f.open_issues),
       num(f.contributors), ago(age, lang), f.license || (root.hasLicenseFile ? t.yes : t.none),
-      ago(sinceLast, lang) + (sinceLast >= DAY ? t.ago_suffix : ''), yn(root.hasTests), yn(root.hasCI),
+      ago(sinceLast, lang) + (sinceLast >= DAY ? t.ago_suffix : ''), root.testsUnknown ? '?' : yn(root.hasTests), yn(root.hasCI),
     ];
     const bad = [false, false, found.some(d => d.key === 'mangal'), !root.hasReadme, false, found.some(d => d.key === 'rahu'),
-      false, false, found.some(d => d.key === 'pitra'), found.some(d => d.key === 'shani'), !root.hasTests, !root.hasCI];
+      false, false, found.some(d => d.key === 'pitra'), found.some(d => d.key === 'shani'), !root.hasTests && !root.testsUnknown, !root.hasCI];
     return {
       full_name: f.full_name, description: f.description, score, verdict: v[1], verdict_line: v[2],
       rashi: { name: rs[0], line: lang === 'hi' ? rs[2] : rs[1] },
