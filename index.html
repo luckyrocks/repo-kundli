@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Repo Kundli</title>
+<meta name="description" content="Enter a GitHub repo and get its kundli: real code health numbers, read like a horoscope.">
+<meta property="og:title" content="Repo Kundli">
+<meta property="og:description" content="Enter a GitHub repo and get its kundli: real code health numbers, read like a horoscope.">
+<meta property="og:image" content="https://luckyrocks.github.io/repo-kundli/demo-card.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;500;700&family=Rozha+One&display=swap" rel="stylesheet">
+<style>
+/* Plan: a janam patri sheet (haldi paper, sindoor ink, indigo rubber stamp) on a plain desk. The chart is the one loud thing. */
+:root{--desk:#efe6cf;--desk-ink:#2a1c10;--paper:#f8e7a4;--paper-edge:#e9cf74;--sindoor:#a5121b;--ink:#21150b;--stamp:#2b2f77;--muted:#6b5630;--focus:#2b2f77}
+@media (prefers-color-scheme:dark){:root{--desk:#1c1210;--desk-ink:#f1e2b5;--muted:#8a7340;--focus:#f1e2b5}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--desk);color:var(--desk-ink);font:400 1.0625rem/1.55 Mukta,system-ui,sans-serif}
+h1,h2,h3{font-family:"Rozha One",Georgia,serif;font-weight:400;line-height:1.05;margin:0}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.wrap{max-width:1120px;margin:0 auto;padding:clamp(1.25rem,4vw,3rem) clamp(1rem,4vw,2.5rem) 4rem;display:grid;gap:clamp(1.5rem,4vw,3.5rem);grid-template-columns:minmax(0,5fr) minmax(0,6fr);align-items:start}
+@media (max-width:860px){.wrap{grid-template-columns:minmax(0,1fr)}}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<style>
+.ask{position:sticky;top:1.5rem}
+@media (max-width:860px){.ask{position:static}}
+.ask h1{font-size:clamp(3rem,9vw,5.25rem);color:var(--sindoor);letter-spacing:-.01em}
+@media (prefers-color-scheme:dark){.ask h1{color:#e8554b}}
+.ask p.lede{font-size:1.2rem;max-width:30ch;margin:.9rem 0 1.6rem}
+.lang{display:inline-flex;border:1.5px solid currentColor;border-radius:999px;overflow:hidden;margin-bottom:1.75rem}
+.lang button{border:0;background:none;padding:.3rem .95rem;cursor:pointer;font-weight:500}
+.lang button[aria-pressed=true]{background:var(--desk-ink);color:var(--desk)}
+form label{display:block;font-weight:700;margin-bottom:.4rem}
+.field{display:flex;gap:.5rem;flex-wrap:wrap}
+.field input{flex:1 1 13rem;min-width:0;padding:.8rem 1rem;border:2px solid var(--desk-ink);border-radius:4px;background:#fffaf0;color:#21150b;font-size:1.1rem}
+.go{padding:.8rem 1.3rem;border:2px solid var(--sindoor);background:var(--sindoor);color:#fff5d6;border-radius:4px;font-weight:700;cursor:pointer}
+.go[disabled]{opacity:.6;cursor:progress}
+.msg{margin:.8rem 0 0;min-height:1.6em;font-weight:500}
+.msg.err{color:var(--sindoor)}
+@media (prefers-color-scheme:dark){.msg.err{color:#f08078}}
+.try{margin-top:1.6rem}
+.try span{display:block;color:var(--muted);margin-bottom:.4rem}
+.try button{border:1.5px solid currentColor;background:none;border-radius:4px;padding:.25rem .6rem;margin:0 .4rem .4rem 0;cursor:pointer}
+.fine{margin-top:2rem;color:var(--muted);font-size:.95rem;max-width:38ch}
+</style>
+<section class="ask">
+  <div class="lang" role="group" aria-label="Language">
+    <button type="button" data-lang="en" aria-pressed="true">English</button>
+    <button type="button" data-lang="hi" aria-pressed="false">Hinglish</button>
+  </div>
+  <h1>Repo Kundli</h1>
+  <p class="lede" data-t="lede"></p>
+  <form id="f" novalidate>
+    <label for="repo" data-t="label"></label>
+    <div class="field">
+      <input id="repo" name="repo" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="facebook/react" inputmode="url">
+      <button class="go" id="go" type="submit" data-t="go"></button>
+    </div>
+    <p class="msg" id="msg" role="status" aria-live="polite"></p>
+  </form>
+  <div class="try" id="try" hidden><span data-t="try"></span><div id="chips"></div></div>
+  <p class="fine" data-t="fine"></p>
+</section>
+
+<style>
+.sheet{background:var(--paper);color:var(--ink);padding:clamp(1rem,3vw,2rem);border:2px solid var(--sindoor);outline:2px solid var(--sindoor);outline-offset:-9px;box-shadow:0 1px 0 var(--paper-edge),0 14px 30px -18px rgba(60,30,0,.55)}
+.sheet-in{padding:clamp(.6rem,2vw,1.2rem)}
+.shubh{text-align:center;font-family:"Rozha One",serif;color:var(--sindoor);font-size:1.35rem;margin:.2rem 0 .1rem}
+.who{text-align:center;margin:0 0 1rem}
+.who h2{font-size:clamp(1.5rem,4.4vw,2.2rem);overflow-wrap:anywhere}
+.who p{margin:.35rem auto 0;max-width:46ch;color:#4a371c}
+.chart{display:block;width:100%;max-width:520px;margin:0 auto;height:auto}
+.chart .ln{stroke:var(--sindoor);stroke-width:2.2;fill:none}
+.chart text{font-family:Mukta,sans-serif;fill:var(--ink);text-anchor:middle}
+.chart .v{font-weight:700}
+.chart .l{fill:#6a5226}
+.chart .bad .v{fill:var(--sindoor)}
+.verdict{display:grid;grid-template-columns:auto 1fr;gap:1.1rem;align-items:center;margin:1.4rem 0 .4rem}
+.stamp{width:8.2rem;height:8.2rem;border-radius:50%;border:3px solid var(--stamp);outline:1.5px solid var(--stamp);outline-offset:-8px;color:var(--stamp);display:grid;place-content:center;text-align:center;transform:rotate(-9deg);font-family:"Rozha One",serif;line-height:1}
+.stamp b{font-size:3rem;font-weight:400}
+.stamp span{font-size:.9rem;margin-top:.15rem}
+.verdict h3{font-size:1.9rem;color:var(--sindoor)}
+.verdict p{margin:.25rem 0 0}
+.rashi{margin:.9rem 0 0;padding-top:.9rem;border-top:1.5px dashed var(--sindoor)}
+.block{margin-top:1.5rem}
+.block>h3{font-size:1.45rem;margin-bottom:.5rem}
+.item{padding:.7rem 0;border-top:1px solid rgba(165,18,27,.28)}
+.item h4{margin:0;font:400 1.2rem "Rozha One",serif;color:var(--sindoor);display:flex;justify-content:space-between;gap:1rem;align-items:baseline}
+.item h4 small{font:500 .9rem Mukta,sans-serif;color:#6a5226;white-space:nowrap}
+.item p{margin:.2rem 0 0}
+.item .upay{color:#3b2c12}
+.item .upay b{font-weight:700}
+.yog h4{color:var(--stamp)}
+.note{margin-top:1rem;font-style:italic}
+.snap{margin:.9rem 0 0;font-size:.92rem;color:#6a5226;text-align:center}
+.share{margin-top:1.6rem;padding-top:1.2rem;border-top:1.5px dashed var(--sindoor)}
+.share img{display:block;width:100%;max-width:330px;height:auto;border:1px solid var(--paper-edge);margin:.6rem 0 .9rem}
+.share button{border:2px solid var(--ink);background:none;border-radius:4px;padding:.55rem 1rem;font-weight:700;cursor:pointer;margin:0 .5rem .5rem 0}
+.share button.solid{background:var(--ink);color:var(--paper)}
+</style>
+<main class="sheet" aria-live="polite">
+ <div class="sheet-in">
+  <p class="shubh" lang="hi">॥ शुभ लाभ ॥</p>
+  <div class="who"><h2 id="name"></h2><p id="desc"></p></div>
+  <svg class="chart" id="chart" viewBox="0 0 400 400" role="img" aria-labelledby="chart-title"><title id="chart-title">Kundli chart</title></svg>
+  <p class="snap" id="snap" hidden></p>
+  <div id="result" hidden>
+    <div class="verdict">
+      <div class="stamp"><b id="score"></b><span data-t="outof"></span></div>
+      <div><h3 id="verdict"></h3><p id="verdict-line"></p></div>
+    </div>
+    <p class="rashi" id="rashi"></p>
+    <p class="note" id="note" hidden></p>
+    <div class="block" id="dosha-block"><h3 data-t="doshas"></h3><div id="doshas"></div></div>
+    <div class="block" id="yog-block"><h3 data-t="yogas"></h3><div id="yogas"></div></div>
+    <div class="share">
+      <h3 data-t="share"></h3>
+      <img id="card" alt="">
+      <div>
+        <button type="button" class="solid" id="dl" data-t="download"></button>
+        <button type="button" id="copy" data-t="copy"></button>
+      </div>
+    </div>
+  </div>
+ </div>
+</main>
+
+</div>
+<script src="engine.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
